@@ -5,7 +5,7 @@ import argparse
 import os
 import re
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
 
 
 REQUIRED_FRONTMATTER = {"name", "description"}
@@ -16,6 +16,43 @@ PRIVATE_IPV4 = re.compile(
 )
 SAFETY_HEADING = re.compile(r"^#{2,6}\s+Safety\s*$", re.IGNORECASE | re.MULTILINE)
 INTERNAL_TERMS_ENV = "SKILLS_INTERNAL_TERMS"
+URL_CREDENTIALS = re.compile(
+    r"\b[a-z][a-z0-9+.-]*://(?P<userinfo>[^\s/@]+(?::[^\s/@]*)?)@",
+    re.IGNORECASE,
+)
+PEM_PRIVATE_KEY = re.compile(
+    r"-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----"
+)
+SECRET_ASSIGNMENT = re.compile(
+    r"""(?ix)
+    (?P<quote>["']?)
+    \b(?:access[_-]?token|api[_-]?key|client[_-]?secret|
+        password|passwd|secret|token)\b
+    (?P=quote)\s*(?:=|:)\s*
+    (?P<value>"[^"\n]*"|'[^'\n]*'|[^\s#,;]+)
+    """
+)
+PLACEHOLDER = re.compile(
+    r"^(?:<[A-Z][A-Z0-9_-]*>|\$\{[A-Z][A-Z0-9_-]*\}|"
+    r"\[(?:REDACTED|MASKED|REMOVED)\])$",
+    re.IGNORECASE,
+)
+
+# These exact files intentionally contain scanner patterns or fictional
+# credential material used to test validation and log redaction. Keeping this
+# list exact preserves repository-wide coverage for all other current and
+# future text files, including Python, shell, documentation, and workflows.
+SECURITY_SCAN_EXCLUDED_PATHS = frozenset(
+    {
+        Path("scripts/validate_skills.py"),
+        Path("tests/test_validate_skills.py"),
+        Path("tests/test_query_yarn_app.py"),
+        Path("tests/fixtures/yarn/am_log.html"),
+    }
+)
+SECURITY_SCAN_EXCLUDED_DIRECTORIES = frozenset(
+    {".git", "__pycache__", ".mypy_cache", ".pytest_cache"}
+)
 
 
 def _parse_frontmatter(text: str) -> Tuple[Optional[Dict[str, str]], List[str]]:
@@ -50,7 +87,7 @@ def _parse_frontmatter(text: str) -> Tuple[Optional[Dict[str, str]], List[str]]:
 def validate_skill(
     path: Path, internal_terms: Optional[Iterable[str]] = None
 ) -> List[str]:
-    """Check one skill's metadata, safety section, and sensitive content."""
+    """Check one skill's metadata and required Safety section."""
     text = path.read_text(encoding="utf-8")
     prefix = str(path)
     errors = []
@@ -75,25 +112,81 @@ def validate_skill(
     if not SAFETY_HEADING.search(text):
         errors.append("{}: missing required Safety section".format(prefix))
 
-    if PRIVATE_IPV4.search(text):
-        errors.append("{}: contains private IPv4 address".format(prefix))
+    return errors
 
-    for term in internal_terms or ():
-        normalized_term = term.strip()
-        if normalized_term and normalized_term.casefold() in text.casefold():
-            errors.append(
-                "{}: contains configured internal term {!r}".format(
-                    prefix, normalized_term
-                )
+
+def _is_placeholder(value: str) -> bool:
+    normalized = value.strip().strip("\"'")
+    return not normalized or bool(PLACEHOLDER.fullmatch(normalized))
+
+
+def _contains_url_credentials(text: str) -> bool:
+    for match in URL_CREDENTIALS.finditer(text):
+        parts = match.group("userinfo").split(":", 1)
+        if any(not _is_placeholder(part) for part in parts):
+            return True
+    return False
+
+
+def _contains_secret_assignment(text: str) -> bool:
+    return any(
+        not _is_placeholder(match.group("value"))
+        for match in SECRET_ASSIGNMENT.finditer(text)
+    )
+
+
+def _iter_repository_text(root: Path) -> Iterator[Tuple[Path, str]]:
+    for path in sorted(root.rglob("*")):
+        if not path.is_file() or path.is_symlink():
+            continue
+        relative_path = path.relative_to(root)
+        if (
+            relative_path in SECURITY_SCAN_EXCLUDED_PATHS
+            or any(
+                part in SECURITY_SCAN_EXCLUDED_DIRECTORIES
+                for part in relative_path.parts
             )
+        ):
+            continue
+        raw = path.read_bytes()
+        if b"\0" in raw:
+            continue
+        try:
+            yield relative_path, raw.decode("utf-8")
+        except UnicodeDecodeError:
+            continue
 
+
+def _security_errors(
+    root: Path, internal_terms: Optional[Iterable[str]]
+) -> List[str]:
+    normalized_terms = [
+        term.strip().casefold() for term in internal_terms or () if term.strip()
+    ]
+    errors = []
+    for relative_path, text in _iter_repository_text(root):
+        rules = []
+        if PRIVATE_IPV4.search(text):
+            rules.append("private IPv4")
+        if _contains_url_credentials(text):
+            rules.append("URL credentials")
+        if PEM_PRIVATE_KEY.search(text):
+            rules.append("PEM private key")
+        if _contains_secret_assignment(text):
+            rules.append("secret assignment")
+        folded_text = text.casefold()
+        if any(term in folded_text for term in normalized_terms):
+            rules.append("configured internal domain")
+        errors.extend(
+            "{}: {}".format(relative_path.as_posix(), rule) for rule in rules
+        )
     return errors
 
 
 def validate_repository(
     root: Path, internal_terms: Optional[Iterable[str]] = None
 ) -> List[str]:
-    """Validate all skills under ``root/skills`` and return every error."""
+    """Validate skills and scan repository text for sensitive information."""
     root = Path(root)
     skills_directory = root / "skills"
     if not skills_directory.is_dir():
@@ -102,6 +195,7 @@ def validate_repository(
     errors = []
     for path in sorted(skills_directory.glob("*/SKILL.md")):
         errors.extend(validate_skill(path, internal_terms=internal_terms))
+    errors.extend(_security_errors(root, internal_terms))
     return errors
 
 

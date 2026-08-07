@@ -92,9 +92,78 @@ class ValidateSkillsTest(unittest.TestCase):
                     body="Connect to INTERNAL.EXAMPLE.COM.",
                 )
             },
-            "configured internal term",
+            "configured internal domain",
             internal_terms=["internal.example.com"],
         )
+
+    def test_rejects_credentials_embedded_in_url_outside_skills(self):
+        self.assert_repository_errors(
+            {
+                "README.md": (
+                    "Connect to https://example-user:"
+                    "fictional-passphrase@example.test/api.\n"
+                )
+            },
+            "URL credentials",
+        )
+
+    def test_rejects_pem_private_key_header_in_script(self):
+        self.assert_repository_errors(
+            {
+                "scripts/bootstrap.sh": (
+                    "#!/usr/bin/env bash\n"
+                    "printf '%s\\n' '-----BEGIN PRIVATE KEY-----'\n"
+                )
+            },
+            "PEM private key",
+        )
+
+    def test_rejects_common_secret_assignments(self):
+        examples = {
+            "token": "fictional-token-value",
+            "password": "fictional-password-value",
+            "client_secret": "fictional-secret-value",
+        }
+        for key, value in examples.items():
+            with self.subTest(key=key):
+                self.assert_repository_errors(
+                    {"config/example.conf": f"{key} = {value}\n"},
+                    "secret assignment",
+                )
+
+    def test_rejects_internal_domain_outside_skills(self):
+        self.assert_repository_errors(
+            {"docs/operations.md": "Endpoint: api.private.example.test\n"},
+            "configured internal domain",
+            internal_terms=["private.example.test"],
+        )
+
+    def test_security_error_does_not_echo_suspected_secret(self):
+        suspected_secret = "fictional-sensitive-value"
+        temporary_directory, root = make_repo(
+            {"scripts/config.py": f'password = "{suspected_secret}"\n'}
+        )
+        self.addCleanup(temporary_directory.cleanup)
+
+        errors = validate_repository(root)
+
+        self.assertTrue(any("secret assignment" in error for error in errors))
+        self.assertTrue(all(suspected_secret not in error for error in errors))
+
+    def test_accepts_documented_secret_placeholders(self):
+        temporary_directory, root = make_repo(
+            {
+                "docs/configuration.md": (
+                    "token = <TOKEN>\n"
+                    "password = ${PASSWORD}\n"
+                    "client_secret = [REDACTED]\n"
+                    "api_key = <API_KEY>\n"
+                    "endpoint = https://<USER>:<PASSWORD>@example.test/api\n"
+                )
+            }
+        )
+        self.addCleanup(temporary_directory.cleanup)
+        self.assertEqual(validate_repository(root), [])
 
     def test_accepts_minimal_valid_skill(self):
         temporary_directory, root = make_repo(
