@@ -1,0 +1,25 @@
+<!doctype html>
+<html>
+  <head>
+    <style>.hidden { display: none; }</style>
+    <script>window.secret = "not-log-content";</script>
+  </head>
+  <body>
+    <h1>Application log</h1>
+    <pre>
+Traceback (most recent call last):
+  File "/opt/jobs/old_job.py", line 10, in run
+    load()
+RuntimeError: earlier failure
+
+retrying after recoverable error
+
+Traceback (most recent call last):
+  File "/opt/jobs/orders_job.py", line 88, in run
+    validate_partition()
+  File "/opt/jobs/orders_job.py", line 41, in validate_partition
+    raise ValueError("invalid partition")
+ValueError: invalid partition
+    </pre>
+  </body>
+</html>

@@ -1,0 +1,15 @@
+[
+  {
+    "stageId": 12,
+    "attemptId": 0,
+    "name": "aggregateByKey at OrdersJob.py:71",
+    "status": "ACTIVE",
+    "numTasks": 120,
+    "numActiveTasks": 8,
+    "numCompleteTasks": 72,
+    "numFailedTasks": 0,
+    "inputBytes": 10485760,
+    "outputBytes": 2097152,
+    "outputRecords": 15000
+  }
+]

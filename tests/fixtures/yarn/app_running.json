@@ -1,0 +1,17 @@
+{
+  "app": {
+    "id": "application_1700000000000_0042",
+    "name": "daily_order_summary",
+    "user": "spark-user",
+    "queue": "analytics",
+    "state": "RUNNING",
+    "finalStatus": "UNDEFINED",
+    "progress": 63.5,
+    "elapsedTime": 420000,
+    "trackingUrl": "https://rm.example.test/proxy/application_1700000000000_0042",
+    "amContainerLogs": "https://node.example.test/node/containerlogs/container_01/spark-user",
+    "diagnostics": "",
+    "allocatedMB": 4096,
+    "runningContainers": 3
+  }
+}
