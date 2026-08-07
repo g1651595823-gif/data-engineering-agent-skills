@@ -4,6 +4,7 @@ from pathlib import Path
 
 from scripts.install_skills import (
     InstallationConflict,
+    MissingLocalizedSkill,
     UnknownSkill,
     install_skills,
     main,
@@ -21,10 +22,14 @@ class InstallSkillsTest(unittest.TestCase):
         self._make_skill("example", "original")
         self._make_skill("other", "other")
 
-    def _make_skill(self, name, content):
+    def _make_skill(self, name, content, chinese_content=None):
         skill = self.repo / "skills" / name
         skill.mkdir(parents=True)
         (skill / "SKILL.md").write_text(content, encoding="utf-8")
+        (skill / "SKILL.zh-CN.md").write_text(
+            chinese_content if chinese_content is not None else "中文-" + content,
+            encoding="utf-8",
+        )
         (skill / "references").mkdir()
         (skill / "references" / "guide.md").write_text(
             "{} guide".format(name), encoding="utf-8"
@@ -139,6 +144,41 @@ class InstallSkillsTest(unittest.TestCase):
             )
 
         self.assertEqual(raised.exception.code, 2)
+
+    def test_zh_cn_install_promotes_chinese_skill_to_skill_md(self):
+        result = install_skills(
+            repo_root=self.repo,
+            target_root=self.target,
+            agent="cursor",
+            selected=["example"],
+            language="zh-CN",
+        )
+
+        installed = self.target / ".cursor/skills/example"
+        self.assertEqual(result.installed, ["example"])
+        self.assertEqual(
+            (installed / "SKILL.md").read_text(encoding="utf-8"),
+            "中文-original",
+        )
+        self.assertEqual(
+            (installed / "SKILL.zh-CN.md").read_text(encoding="utf-8"),
+            "中文-original",
+        )
+
+    def test_zh_cn_install_fails_when_chinese_skill_is_missing(self):
+        (self.repo / "skills/example/SKILL.zh-CN.md").unlink()
+
+        with self.assertRaises(MissingLocalizedSkill) as raised:
+            install_skills(
+                repo_root=self.repo,
+                target_root=self.target,
+                agent="cursor",
+                selected=["example"],
+                language="zh-CN",
+            )
+
+        self.assertEqual(raised.exception.name, "example")
+        self.assertEqual(raised.exception.language, "zh-CN")
 
 
 if __name__ == "__main__":

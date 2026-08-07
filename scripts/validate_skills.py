@@ -14,7 +14,10 @@ PRIVATE_IPV4 = re.compile(
     r"|192\.168\.\d{1,3}\.\d{1,3}"
     r"|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b"
 )
-SAFETY_HEADING = re.compile(r"^#{2,6}\s+Safety\s*$", re.IGNORECASE | re.MULTILINE)
+SAFETY_HEADING = re.compile(
+    r"^#{2,6}\s+(?:Safety|安全)\s*$", re.IGNORECASE | re.MULTILINE
+)
+LOCALIZED_SKILL_FILES = ("SKILL.md", "SKILL.zh-CN.md")
 INTERNAL_TERMS_ENV = "SKILLS_INTERNAL_TERMS"
 URL_CREDENTIALS = re.compile(
     r"\b[a-z][a-z0-9+.-]*://(?P<userinfo>[^\s/@]+(?::[^\s/@]*)?)@",
@@ -193,8 +196,25 @@ def validate_repository(
         return ["{}: skills directory does not exist".format(skills_directory)]
 
     errors = []
-    for path in sorted(skills_directory.glob("*/SKILL.md")):
-        errors.extend(validate_skill(path, internal_terms=internal_terms))
+    for skill_directory in sorted(
+        path for path in skills_directory.iterdir() if path.is_dir()
+    ):
+        english = skill_directory / "SKILL.md"
+        chinese = skill_directory / "SKILL.zh-CN.md"
+        if not english.is_file() and not chinese.is_file():
+            continue
+        for required_name in LOCALIZED_SKILL_FILES:
+            required_path = skill_directory / required_name
+            if not required_path.is_file():
+                errors.append(
+                    "{}: missing required {}".format(
+                        skill_directory.as_posix(), required_name
+                    )
+                )
+        for skill_file in LOCALIZED_SKILL_FILES:
+            path = skill_directory / skill_file
+            if path.is_file():
+                errors.extend(validate_skill(path, internal_terms=internal_terms))
     errors.extend(_security_errors(root, internal_terms))
     return errors
 

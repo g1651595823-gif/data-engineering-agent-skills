@@ -5,6 +5,8 @@ description: Investigate duplicate keys, null keys, join amplification, grain mi
 
 # Investigate Data Quality
 
+[English](SKILL.md) | [中文](SKILL.zh-CN.md)
+
 Investigate data quality incidents with a fixed, evidence-first sequence. Keep four failure modes separate throughout the analysis:
 
 - **Non-null key duplicates:** two or more rows share the same expected unique key, and every key component is non-null.

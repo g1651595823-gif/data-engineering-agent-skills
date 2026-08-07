@@ -4,7 +4,7 @@ These instructions apply to automated agents working in this repository.
 
 ## Canonical content
 
-`skills/` is the only source of truth for skill content. Edit `skills/<name>/` directly. Do not create or maintain separate Cursor, Claude Code, or Codex copies in the repository; `scripts/install_skills.py` installs the canonical files into agent-specific directories.
+`skills/` is the only source of truth for skill content. Edit `skills/<name>/` directly, including both `SKILL.md` and `SKILL.zh-CN.md` when a workflow changes. Do not create or maintain separate Cursor, Claude Code, or Codex copies in the repository; `scripts/install_skills.py` installs the canonical files into agent-specific directories. Use `--lang zh-CN` when Chinese should become the Agent-discoverable `SKILL.md`.
 
 ## Required workflow
 

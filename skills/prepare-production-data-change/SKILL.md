@@ -5,6 +5,8 @@ description: Prepare platform-neutral change request descriptions for production
 
 # Prepare a Production Data Change
 
+[English](SKILL.md) | [中文](SKILL.zh-CN.md)
+
 Create a review-ready description of a proposed production data change. Describe what changes, why it changes, how it is implemented, how it reaches production safely, and what evidence supports the change.
 
 Use **change request** as the default term throughout the output. Do not assume a hosting, review, deployment, orchestration, or ticketing platform. If the user explicitly requests another label or an organization-specific format, use that label consistently without changing the required content.

@@ -5,6 +5,8 @@ description: Review Spark, SQL, and data pipeline changes for correctness, data 
 
 # Review Data Pipeline
 
+[English](SKILL.md) | [中文](SKILL.zh-CN.md)
+
 Review data pipeline changes with evidence-first, risk-prioritized findings. Focus on defects that can produce wrong, missing, duplicated, late, or unrecoverable data before discussing maintainability or style.
 
 ## Required Inputs

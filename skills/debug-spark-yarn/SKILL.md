@@ -5,6 +5,8 @@ description: Diagnose YARN-hosted Spark applications through read-only ResourceM
 
 # Debug Spark on YARN
 
+[English](SKILL.md) | [中文](SKILL.zh-CN.md)
+
 Use the bundled standard-library CLI to gather bounded evidence from a YARN ResourceManager and, when available, the Spark UI and ApplicationMaster logs.
 
 ## Required Inputs

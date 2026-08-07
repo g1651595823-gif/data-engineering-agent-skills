@@ -16,15 +16,31 @@ def make_repo(files=None):
     return temporary_directory, root
 
 
-def valid_skill(name="good", body="Read-only."):
+def valid_skill(name="good", body="Read-only.", language="en"):
+    title = name.title() if language == "en" else name
+    safety = "## Safety" if language == "en" else "## 安全"
+    description = (
+        "Use for tests."
+        if language == "en"
+        else "用于测试场景，在需要审查流水线时使用。"
+    )
     return (
         "---\n"
         f"name: {name}\n"
-        "description: Use for tests.\n"
+        f"description: {description}\n"
         "---\n"
-        f"# {name.title()}\n\n"
-        f"## Safety\n{body}\n"
+        f"# {title}\n\n"
+        f"{safety}\n{body}\n"
     )
+
+
+def skill_files(name="good", body="Read-only."):
+    return {
+        f"skills/{name}/SKILL.md": valid_skill(name=name, body=body, language="en"),
+        f"skills/{name}/SKILL.zh-CN.md": valid_skill(
+            name=name, body=body, language="zh-CN"
+        ),
+    }
 
 
 class ValidateSkillsTest(unittest.TestCase):
@@ -39,7 +55,12 @@ class ValidateSkillsTest(unittest.TestCase):
 
     def test_rejects_skill_without_required_frontmatter(self):
         self.assert_repository_errors(
-            {"skills/broken/SKILL.md": "# Broken\n"},
+            {
+                "skills/broken/SKILL.md": "# Broken\n",
+                "skills/broken/SKILL.zh-CN.md": valid_skill(
+                    name="broken", language="zh-CN"
+                ),
+            },
             "frontmatter",
         )
 
@@ -48,14 +69,22 @@ class ValidateSkillsTest(unittest.TestCase):
             {
                 "skills/broken/SKILL.md": (
                     "---\nname: broken\n---\n# Broken\n\n## Safety\nRead-only.\n"
-                )
+                ),
+                "skills/broken/SKILL.zh-CN.md": valid_skill(
+                    name="broken", language="zh-CN"
+                ),
             },
             "description",
         )
 
     def test_rejects_name_that_differs_from_directory(self):
         self.assert_repository_errors(
-            {"skills/broken/SKILL.md": valid_skill(name="other")},
+            {
+                "skills/broken/SKILL.md": valid_skill(name="other"),
+                "skills/broken/SKILL.zh-CN.md": valid_skill(
+                    name="broken", language="zh-CN"
+                ),
+            },
             "directory",
         )
 
@@ -68,7 +97,10 @@ class ValidateSkillsTest(unittest.TestCase):
                     "description: Use for tests.\n"
                     "---\n"
                     "# Broken\n"
-                )
+                ),
+                "skills/broken/SKILL.zh-CN.md": valid_skill(
+                    name="broken", language="zh-CN"
+                ),
             },
             "Safety",
         )
@@ -76,7 +108,7 @@ class ValidateSkillsTest(unittest.TestCase):
     def test_rejects_private_ipv4(self):
         self.assert_repository_errors(
             {
-                "skills/broken/SKILL.md": valid_skill(
+                **skill_files(
                     name="broken",
                     body="Connect to http://10.1.2.3.",
                 )
@@ -87,7 +119,7 @@ class ValidateSkillsTest(unittest.TestCase):
     def test_rejects_configured_internal_term_case_insensitively(self):
         self.assert_repository_errors(
             {
-                "skills/broken/SKILL.md": valid_skill(
+                **skill_files(
                     name="broken",
                     body="Connect to INTERNAL.EXAMPLE.COM.",
                 )
@@ -166,9 +198,18 @@ class ValidateSkillsTest(unittest.TestCase):
         self.assertEqual(validate_repository(root), [])
 
     def test_accepts_minimal_valid_skill(self):
-        temporary_directory, root = make_repo(
-            {"skills/good/SKILL.md": valid_skill()}
+        temporary_directory, root = make_repo(skill_files())
+        self.addCleanup(temporary_directory.cleanup)
+        self.assertEqual(validate_repository(root), [])
+
+    def test_rejects_missing_chinese_skill(self):
+        self.assert_repository_errors(
+            {"skills/broken/SKILL.md": valid_skill(name="broken")},
+            "missing required SKILL.zh-CN.md",
         )
+
+    def test_accepts_chinese_safety_heading(self):
+        temporary_directory, root = make_repo(skill_files())
         self.addCleanup(temporary_directory.cleanup)
         self.assertEqual(validate_repository(root), [])
 
@@ -176,7 +217,6 @@ class ValidateSkillsTest(unittest.TestCase):
         temporary_directory, root = make_repo()
         self.addCleanup(temporary_directory.cleanup)
         self.assertEqual(validate_repository(root), [])
-
 
 if __name__ == "__main__":
     unittest.main()

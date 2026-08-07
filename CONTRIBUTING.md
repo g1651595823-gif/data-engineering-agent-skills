@@ -6,13 +6,15 @@ Contributions should keep the repository portable, evidence-first, and safe to p
 
 - Use a generic, kebab-case skill directory name that describes a reusable task rather than an organization, product deployment, team, or internal platform.
 - Keep the frontmatter `name` identical to the directory name and write a specific `description` that explains both capability and trigger conditions.
+- Provide both `SKILL.md` (English) and `SKILL.zh-CN.md` (Chinese). Keep the workflows equivalent; Chinese descriptions may include Chinese trigger phrases.
 - Put canonical skill content under `skills/<name>/`. Do not maintain agent-specific copies elsewhere.
 - Use fictional domains, application IDs, datasets, people, metrics, and incidents in all documentation, fixtures, and tests. Reserved examples such as `example.test` and names such as `analytics.fact_orders_daily` are preferred.
 - State required inputs, evidence standards, unknowns, output shape, and limitations. Do not claim support for platforms or versions that have not been tested.
+- When changing a skill workflow, update English and Chinese skill files in the same change.
 
 ## Safety boundaries
 
-Every `SKILL.md` must include a `## Safety` section. Default to read-only investigation or planning. Any workflow that can write data or change external state must:
+Every `SKILL.md` and `SKILL.zh-CN.md` must include a `## Safety` or `## 安全` section. Default to read-only investigation or planning. Any workflow that can write data or change external state must:
 
 1. separate planning or dry-run behavior from execution;
 2. make the exact affected scope visible;
@@ -41,6 +43,7 @@ tmpdir="$(mktemp -d)"
 ./scripts/install.sh --agent cursor --target "$tmpdir/cursor" --all
 ./scripts/install.sh --agent claude --target "$tmpdir/claude" --all
 ./scripts/install.sh --agent codex --target "$tmpdir/codex" --all
+./scripts/install.sh --agent cursor --target "$tmpdir/cursor-zh" --all --lang zh-CN
 rm -rf "$tmpdir"
 ```
 

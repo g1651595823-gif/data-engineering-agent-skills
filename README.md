@@ -1,5 +1,7 @@
 # Data Engineering Agent Skills
 
+[English](README.md) | [中文](README.zh-CN.md)
+
 **Production-grade agent workflows for Spark, Hive, and data pipelines.**
 
 This repository provides five portable skills for Cursor, Claude Code, and Codex. They turn common data-engineering work into evidence-first workflows with explicit safety boundaries:
@@ -15,12 +17,18 @@ This repository provides five portable skills for Cursor, Claude Code, and Codex
 Start from a local checkout of this repository. Install all five skills into a project:
 
 ```bash
+# English (default): Agent loads SKILL.md
 ./scripts/install.sh --agent cursor --target /path/to/project --all
 ./scripts/install.sh --agent claude --target /path/to/project --all
 ./scripts/install.sh --agent codex --target /path/to/project --all
+
+# Chinese: install SKILL.zh-CN.md as the Agent-discoverable SKILL.md
+./scripts/install.sh --agent cursor --target /path/to/project --all --lang zh-CN
 ```
 
 The commands copy skills to `.cursor/skills/`, `.claude/skills/`, or `.agents/skills/` under the target. Existing skill directories are not overwritten unless `--force` is supplied. To install one skill, replace `--all` with `--skill <name>`.
+
+Chinese users can also read [README.zh-CN.md](README.zh-CN.md) and each skill's `SKILL.zh-CN.md` without changing the Agent language.
 
 ## Read-only Spark/YARN example
 

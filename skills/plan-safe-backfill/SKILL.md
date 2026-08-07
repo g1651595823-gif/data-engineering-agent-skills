@@ -5,6 +5,8 @@ description: Plan safe, bounded backfills and historical partition reruns, inclu
 
 # Plan a Safe Backfill
 
+[English](SKILL.md) | [中文](SKILL.zh-CN.md)
+
 Produce an execution-ready plan without performing the backfill. Treat planning and execution as separate user intents.
 
 - If the user asks for a plan, analysis, or review, return only the plan.

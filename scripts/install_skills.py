@@ -15,6 +15,12 @@ AGENT_DIRS = {
     "codex": Path(".agents/skills"),
 }
 
+SUPPORTED_LANGS = ("en", "zh-CN")
+SOURCE_SKILL_FILES = {
+    "en": "SKILL.md",
+    "zh-CN": "SKILL.zh-CN.md",
+}
+
 
 @dataclass
 class InstallResult:
@@ -26,6 +32,18 @@ class UnknownSkill(ValueError):
     def __init__(self, names: Sequence[str]):
         self.names = list(names)
         super().__init__("unknown skill(s): {}".format(", ".join(self.names)))
+
+
+class MissingLocalizedSkill(FileNotFoundError):
+    def __init__(self, name: str, language: str, source_name: str):
+        self.name = name
+        self.language = language
+        self.source_name = source_name
+        super().__init__(
+            "skill {!r} is missing {} for language {!r}".format(
+                name, source_name, language
+            )
+        )
 
 
 class InstallationConflict(RuntimeError):
@@ -56,16 +74,29 @@ def _remove_destination(path: Path) -> None:
         shutil.rmtree(str(path))
 
 
+def _apply_language(destination: Path, language: str) -> None:
+    source_name = SOURCE_SKILL_FILES[language]
+    source = destination / source_name
+    if not source.is_file():
+        raise MissingLocalizedSkill(destination.name, language, source_name)
+    target = destination / "SKILL.md"
+    if source.resolve() != target.resolve():
+        shutil.copyfile(str(source), str(target))
+
+
 def install_skills(
     repo_root: Path,
     target_root: Path,
     agent: str,
     selected: Optional[Sequence[str]] = None,
     force: bool = False,
+    language: str = "en",
 ) -> InstallResult:
     """Copy selected skills and report installed or duplicate selections."""
     if agent not in AGENT_DIRS:
         raise ValueError("unsupported agent: {}".format(agent))
+    if language not in SUPPORTED_LANGS:
+        raise ValueError("unsupported language: {}".format(language))
 
     repo_root = Path(repo_root)
     target_root = Path(target_root)
@@ -102,6 +133,7 @@ def install_skills(
         if destination.exists() or destination.is_symlink():
             _remove_destination(destination)
         shutil.copytree(str(source), str(destination))
+        _apply_language(destination, language)
         installed.append(name)
 
     return InstallResult(installed=installed, skipped=skipped)
@@ -124,6 +156,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="install every skill in the repository",
     )
     parser.add_argument(
+        "--lang",
+        choices=SUPPORTED_LANGS,
+        default="en",
+        help="skill language to install as SKILL.md (default: en)",
+    )
+    parser.add_argument(
         "--force",
         action="store_true",
         help="replace existing destination skill directories",
@@ -143,13 +181,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             agent=arguments.agent,
             selected=selected,
             force=arguments.force,
+            language=arguments.lang,
         )
-    except (InstallationConflict, UnknownSkill, ValueError) as error:
+    except (
+        InstallationConflict,
+        MissingLocalizedSkill,
+        UnknownSkill,
+        ValueError,
+    ) as error:
         print("error: {}".format(error), file=sys.stderr)
         return 1
 
     print("Installed: {}".format(", ".join(result.installed) or "none"))
     print("Skipped: {}".format(", ".join(result.skipped) or "none"))
+    print("Language: {}".format(arguments.lang))
     return 0
 
 
