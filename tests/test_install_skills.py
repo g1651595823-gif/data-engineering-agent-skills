@@ -6,6 +6,7 @@ from scripts.install_skills import (
     InstallationConflict,
     MissingLocalizedSkill,
     UnknownSkill,
+    UnsafeSkillTree,
     install_skills,
     main,
 )
@@ -179,6 +180,55 @@ class InstallSkillsTest(unittest.TestCase):
 
         self.assertEqual(raised.exception.name, "example")
         self.assertEqual(raised.exception.language, "zh-CN")
+        self.assertFalse((self.target / ".cursor/skills/example").exists())
+
+    def test_zh_cn_batch_preflight_leaves_target_untouched(self):
+        (self.repo / "skills/other/SKILL.zh-CN.md").unlink()
+
+        with self.assertRaises(MissingLocalizedSkill):
+            install_skills(
+                repo_root=self.repo,
+                target_root=self.target,
+                agent="cursor",
+                selected=["example", "other"],
+                language="zh-CN",
+            )
+
+        self.assertFalse((self.target / ".cursor/skills").exists())
+
+    def test_outbound_symlink_in_skill_is_rejected(self):
+        outside = Path(self.repo_directory.name) / "outside-secret.txt"
+        outside.write_text("secret", encoding="utf-8")
+        link = self.repo / "skills/example/references/leak.md"
+        link.symlink_to(outside)
+
+        with self.assertRaises(UnsafeSkillTree) as raised:
+            install_skills(
+                repo_root=self.repo,
+                target_root=self.target,
+                agent="cursor",
+                selected=["example"],
+            )
+
+        self.assertEqual(raised.exception.name, "example")
+        self.assertFalse((self.target / ".cursor/skills/example").exists())
+
+    def test_internal_symlink_is_preserved_not_followed(self):
+        guide = self.repo / "skills/example/references/guide.md"
+        link = self.repo / "skills/example/references/alias.md"
+        link.symlink_to(guide.name)
+
+        result = install_skills(
+            repo_root=self.repo,
+            target_root=self.target,
+            agent="cursor",
+            selected=["example"],
+        )
+
+        installed_link = self.target / ".cursor/skills/example/references/alias.md"
+        self.assertEqual(result.installed, ["example"])
+        self.assertTrue(installed_link.is_symlink())
+        self.assertEqual(installed_link.read_text(encoding="utf-8"), "example guide")
 
 
 if __name__ == "__main__":

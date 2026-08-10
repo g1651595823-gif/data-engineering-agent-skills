@@ -115,6 +115,13 @@ Label estimates and assumptions. Never invent row counts, uniqueness guarantees,
 
 See [references/examples.md](references/examples.md) for fictional worked investigations.
 
+## Related Skills
+
+- Static Spark/SQL/pipeline diff review: `review-data-pipeline`.
+- YARN runtime failure, kill, or stall (not data semantics): `debug-spark-yarn`.
+- After the cause is known, plan a bounded historical rerun: `plan-safe-backfill`.
+- Document the production fix for review or release: `prepare-production-data-change`.
+
 ## Safety
 
 Investigation is read-only unless the user separately authorizes a change. Large tables must always be queried with an explicit partition or similarly selective bound; never default to a full-table scan. Start with summary counts, limit samples, and explain expected query cost. Do not run repairs, deletes, overwrites, backfills, or downstream recomputations. Redact credentials, connection strings, personal data, and proprietary values from evidence. This first version provides only portable methodology and SQL templates; it does not require or implement any platform-specific client or connector.

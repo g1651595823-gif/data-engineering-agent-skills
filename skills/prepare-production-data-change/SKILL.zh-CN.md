@@ -51,6 +51,13 @@ description: 为生产数据流水线、数据集、字段、粒度、schema、�
 - 对守恒度量，在原始粒度比较新旧输出，并写明接受容差。
 - 除非用户提供并要求写入，否则不要放平台链接或执行命令。
 
+## Related Skills
+
+- 详细的有界历史重跑计划：`plan-safe-backfill`。
+- 实现或流水线 diff 审查：`review-data-pipeline`。
+- 数据质量根因排查：`investigate-data-quality`。
+- YARN 运行时失败取证：`debug-spark-yarn`。
+
 ## Safety
 
 本 Skill 只写文档。它不批准、合并、部署、改 schema、发布数据、跑任务或启动回刷。绝不要把计划中的验证写成已完成证据。不要暴露凭证、私有基础设施、敏感记录或专有标识。把不可逆 schema/数据操作、缺失回滚能力、未解决下游兼容，以及无界回刷标为阻塞风险，执行前需负责人明确批准。

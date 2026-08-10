@@ -10,11 +10,12 @@ Contributions should keep the repository portable, evidence-first, and safe to p
 - Put canonical skill content under `skills/<name>/`. Do not maintain agent-specific copies elsewhere.
 - Use fictional domains, application IDs, datasets, people, metrics, and incidents in all documentation, fixtures, and tests. Reserved examples such as `example.test` and names such as `analytics.fact_orders_daily` are preferred.
 - State required inputs, evidence standards, unknowns, output shape, and limitations. Do not claim support for platforms or versions that have not been tested.
+- Include a `## Related Skills` section that routes to sibling skills when the task changes (for example, diagnosis → backfill plan, or runtime failure → data-quality investigation).
 - When changing a skill workflow, update English and Chinese skill files in the same change.
 
 ## Safety boundaries
 
-Every `SKILL.md` and `SKILL.zh-CN.md` must include a `## Safety` or `## 安全` section. Default to read-only investigation or planning. Any workflow that can write data or change external state must:
+Every `SKILL.md` and `SKILL.zh-CN.md` must include a `## Related Skills` section and a `## Safety` or `## 安全` section. Default to read-only investigation or planning. Any workflow that can write data or change external state must:
 
 1. separate planning or dry-run behavior from execution;
 2. make the exact affected scope visible;

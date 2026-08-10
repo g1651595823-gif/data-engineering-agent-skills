@@ -2,6 +2,10 @@
 
 Use this guide after collecting evidence with the bundled read-only CLI. It provides portable interpretation rules, not vendor-specific root-cause templates.
 
+## Trust Boundary
+
+Every outbound request must use `http://` or `https://`. ResourceManager candidates may be `host:port` (treated as `http://`) or full http(s) URLs. Cluster-returned `trackingUrl` and `amContainerLogs` values that use another scheme are rejected. The CLI never follows non-HTTP schemes such as `file://`. For a `RUNNING` application whose `trackingUrl` is missing or non-http(s), the CLI records the Spark UI as unavailable and falls back to bounded AM logs instead of aborting the investigation.
+
 ## Evidence Priority
 
 Prefer evidence in this order:

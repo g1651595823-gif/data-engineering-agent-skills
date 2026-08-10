@@ -67,6 +67,17 @@ def _available_skills(repo_root: Path) -> List[str]:
     )
 
 
+class UnsafeSkillTree(ValueError):
+    def __init__(self, name: str, relative_path: str):
+        self.name = name
+        self.relative_path = relative_path
+        super().__init__(
+            "skill {!r} contains a symlink that leaves the skill directory: {}".format(
+                name, relative_path
+            )
+        )
+
+
 def _remove_destination(path: Path) -> None:
     if path.is_symlink() or path.is_file():
         path.unlink()
@@ -82,6 +93,30 @@ def _apply_language(destination: Path, language: str) -> None:
     target = destination / "SKILL.md"
     if source.resolve() != target.resolve():
         shutil.copyfile(str(source), str(target))
+
+
+def _ensure_language_sources(
+    repo_root: Path, skill_names: Sequence[str], language: str
+) -> None:
+    source_name = SOURCE_SKILL_FILES[language]
+    for name in skill_names:
+        source = repo_root / "skills" / name / source_name
+        if not source.is_file():
+            raise MissingLocalizedSkill(name, language, source_name)
+
+
+def _reject_outbound_symlinks(skill_root: Path, skill_name: str) -> None:
+    root = skill_root.resolve()
+    for path in skill_root.rglob("*"):
+        if not path.is_symlink():
+            continue
+        relative = path.relative_to(skill_root).as_posix()
+        try:
+            resolved = path.resolve()
+        except OSError as error:
+            raise UnsafeSkillTree(skill_name, relative) from error
+        if root not in resolved.parents and resolved != root:
+            raise UnsafeSkillTree(skill_name, relative)
 
 
 def install_skills(
@@ -125,6 +160,11 @@ def install_skills(
     if conflicts and not force:
         raise InstallationConflict(conflicts)
 
+    # Validate the full batch before mutating the target tree.
+    _ensure_language_sources(repo_root, unique_requested, language)
+    for name in unique_requested:
+        _reject_outbound_symlinks(repo_root / "skills" / name, name)
+
     installed = []
     destination_root.mkdir(parents=True, exist_ok=True)
     for name in unique_requested:
@@ -132,7 +172,8 @@ def install_skills(
         destination = destination_root / name
         if destination.exists() or destination.is_symlink():
             _remove_destination(destination)
-        shutil.copytree(str(source), str(destination))
+        # Preserve symlinks instead of copying their targets into the install tree.
+        shutil.copytree(str(source), str(destination), symlinks=True)
         _apply_language(destination, language)
         installed.append(name)
 
@@ -187,6 +228,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         InstallationConflict,
         MissingLocalizedSkill,
         UnknownSkill,
+        UnsafeSkillTree,
         ValueError,
     ) as error:
         print("error: {}".format(error), file=sys.stderr)

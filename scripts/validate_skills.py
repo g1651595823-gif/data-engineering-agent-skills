@@ -17,6 +17,9 @@ PRIVATE_IPV4 = re.compile(
 SAFETY_HEADING = re.compile(
     r"^#{2,6}\s+(?:Safety|安全)\s*$", re.IGNORECASE | re.MULTILINE
 )
+RELATED_SKILLS_HEADING = re.compile(
+    r"^#{2,6}\s+Related Skills\s*$", re.IGNORECASE | re.MULTILINE
+)
 LOCALIZED_SKILL_FILES = ("SKILL.md", "SKILL.zh-CN.md")
 INTERNAL_TERMS_ENV = "SKILLS_INTERNAL_TERMS"
 URL_CREDENTIALS = re.compile(
@@ -90,7 +93,7 @@ def _parse_frontmatter(text: str) -> Tuple[Optional[Dict[str, str]], List[str]]:
 def validate_skill(
     path: Path, internal_terms: Optional[Iterable[str]] = None
 ) -> List[str]:
-    """Check one skill's metadata and required Safety section."""
+    """Check one skill's metadata and required Safety / Related Skills sections."""
     text = path.read_text(encoding="utf-8")
     prefix = str(path)
     errors = []
@@ -114,6 +117,8 @@ def validate_skill(
 
     if not SAFETY_HEADING.search(text):
         errors.append("{}: missing required Safety section".format(prefix))
+    if not RELATED_SKILLS_HEADING.search(text):
+        errors.append("{}: missing required Related Skills section".format(prefix))
 
     return errors
 

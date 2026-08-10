@@ -37,7 +37,7 @@ export YARN_RESOURCE_MANAGERS="rm-a.example.test:8088,https://rm-b.example.test:
 python3 scripts/query_yarn_app.py --app application_1700000000000_0042
 ```
 
-The CLI probes configured endpoints in order. Every request uses `--timeout`. It performs only HTTP GET requests.
+The CLI probes configured endpoints in order. Every request uses `--timeout`. It performs only HTTP GET requests over `http` or `https`, including cluster-returned tracking and AM log URLs.
 
 ## Investigation Sequence
 
@@ -62,6 +62,13 @@ Report:
 - **Unknowns:** missing logs, inaccessible APIs, retention gaps, or ambiguous evidence.
 
 Distinguish confirmed facts from hypotheses. Do not paste an entire application response or full log.
+
+## Related Skills
+
+- Job succeeded but counts, grain, null keys, or joins look wrong: `investigate-data-quality`.
+- Static pipeline/code review of a proposed fix: `review-data-pipeline`.
+- Plan a bounded historical repair after the cause is known: `plan-safe-backfill`.
+- Production change request for the fix: `prepare-production-data-change`.
 
 ## Safety
 

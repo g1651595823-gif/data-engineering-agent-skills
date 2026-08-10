@@ -37,7 +37,7 @@ export YARN_RESOURCE_MANAGERS="rm-a.example.test:8088,https://rm-b.example.test:
 python3 scripts/query_yarn_app.py --app application_1700000000000_0042
 ```
 
-CLI 按顺序探测已配置端点。每次请求使用 `--timeout`。仅发送 HTTP GET。
+CLI 按顺序探测已配置端点。每次请求使用 `--timeout`。仅通过 `http` 或 `https` 发送 HTTP GET，包括集群返回的 tracking 与 AM 日志 URL。
 
 ## 排查顺序
 
@@ -62,6 +62,13 @@ CLI 按顺序探测已配置端点。每次请求使用 `--timeout`。仅发送 
 - **未知项：** 缺失日志、不可达 API、保留期缺口或证据歧义。
 
 区分确认事实与假设。不要粘贴完整应用响应或整段日志。
+
+## Related Skills
+
+- 任务已成功，但行数、粒度、空键或 Join 结果异常：`investigate-data-quality`。
+- 对拟议修复做静态流水线/代码审查：`review-data-pipeline`。
+- 根因明确后规划有界历史修复：`plan-safe-backfill`。
+- 撰写修复的生产变更说明：`prepare-production-data-change`。
 
 ## Safety
 

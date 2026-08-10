@@ -19,6 +19,11 @@ def make_repo(files=None):
 def valid_skill(name="good", body="Read-only.", language="en"):
     title = name.title() if language == "en" else name
     safety = "## Safety" if language == "en" else "## 安全"
+    related = (
+        "## Related Skills\n\n- Sibling workflow: `other-skill`.\n"
+        if language == "en"
+        else "## Related Skills\n\n- 关联工作流：`other-skill`。\n"
+    )
     description = (
         "Use for tests."
         if language == "en"
@@ -30,6 +35,7 @@ def valid_skill(name="good", body="Read-only.", language="en"):
         f"description: {description}\n"
         "---\n"
         f"# {title}\n\n"
+        f"{related}\n"
         f"{safety}\n{body}\n"
     )
 
@@ -96,13 +102,34 @@ class ValidateSkillsTest(unittest.TestCase):
                     "name: broken\n"
                     "description: Use for tests.\n"
                     "---\n"
-                    "# Broken\n"
+                    "# Broken\n\n"
+                    "## Related Skills\n\n"
+                    "- Sibling workflow: `other-skill`.\n"
                 ),
                 "skills/broken/SKILL.zh-CN.md": valid_skill(
                     name="broken", language="zh-CN"
                 ),
             },
             "Safety",
+        )
+
+    def test_rejects_missing_related_skills_section(self):
+        self.assert_repository_errors(
+            {
+                "skills/broken/SKILL.md": (
+                    "---\n"
+                    "name: broken\n"
+                    "description: Use for tests.\n"
+                    "---\n"
+                    "# Broken\n\n"
+                    "## Safety\n"
+                    "Read-only.\n"
+                ),
+                "skills/broken/SKILL.zh-CN.md": valid_skill(
+                    name="broken", language="zh-CN"
+                ),
+            },
+            "Related Skills",
         )
 
     def test_rejects_private_ipv4(self):
