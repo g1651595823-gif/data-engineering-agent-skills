@@ -86,6 +86,13 @@ description: 规划安全、有界的历史分区回刷与下游重算。在用�
 
 虚构七日示例见 [references/example-plan.md](references/example-plan.md)。
 
+## Related Skills
+
+- 根因仍未知：`investigate-data-quality`。
+- 更广的生产变更说明（schema、发布、监控）：`prepare-production-data-change`。
+- 批准前的实现 diff 审查：`review-data-pipeline`。
+- 原任务在 YARN 上失败或卡住：`debug-spark-yarn`。
+
 ## Safety
 
 默认只做规划：不要提交任务、发布数据、改调度、删数据、覆盖分区、merge 记录或触发下游重算。若明确要求执行，先展示完整 dry-run 范围并等待用户审阅。不要从原请求、沉默或对另一范围的批准推断同意。不可逆写入前，立即要求新鲜明确确认，点名数据集、分区、写入语义与不可变代码版本。优先有界 canary、可逆写入、快照与分阶段发布。计划与证据中不要暴露凭证、连接细节、专有血缘或敏感数据。

@@ -67,12 +67,6 @@ def rm_candidates(
     return _split_candidates([configured]) if configured else []
 
 
-def _base_url(value: str) -> str:
-    if value.startswith(("http://", "https://")):
-        return value.rstrip("/")
-    return "http://{}".format(value.rstrip("/"))
-
-
 def redact_sensitive(text: Any) -> str:
     """Apply conservative redaction to common credentials and tokens."""
     value = str(text)
@@ -85,6 +79,28 @@ def redact_sensitive(text: Any) -> str:
     return SECRET_QUERY_PATTERN.sub(
         lambda match: "{}[REDACTED]".format(match.group("key")), value
     )
+
+
+def require_http_url(value: str, label: str) -> str:
+    """Return a stripped http(s) URL, or raise if the scheme is not allowed."""
+    url = (value or "").strip()
+    if not url.startswith(("http://", "https://")):
+        raise ValueError(
+            "{} must be an http or https URL: {!r}".format(
+                label, redact_sensitive(url)
+            )
+        )
+    return url.rstrip("/")
+
+
+def _base_url(value: str) -> str:
+    """Normalize a host:port or URL into an http(s) ResourceManager base."""
+    candidate = (value or "").strip().rstrip("/")
+    if "://" in candidate:
+        return require_http_url(candidate, "ResourceManager")
+    if not candidate:
+        raise ValueError("ResourceManager must be an http or https URL: ''")
+    return "http://{}".format(candidate)
 
 
 def bounded_output(text: Any, max_chars: int = 12000) -> str:
@@ -103,27 +119,28 @@ def bounded_output(text: Any, max_chars: int = 12000) -> str:
 def _http_get(
     url: str, timeout: float, accept: Optional[str] = None
 ) -> Tuple[bytes, str]:
+    safe_url = require_http_url(url, "request URL")
     headers = {"User-Agent": "debug-spark-yarn/1.0"}
     if accept:
         headers["Accept"] = accept
-    request = Request(url, headers=headers)
+    request = Request(safe_url, headers=headers)
     try:
         response = urlopen(request, timeout=timeout)
         return response.read(), response.headers.get("Content-Type", "")
     except HTTPError as error:
         raise RuntimeError(
-            "HTTP {} for {}".format(error.code, redact_sensitive(url))
+            "HTTP {} for {}".format(error.code, redact_sensitive(safe_url))
         ) from error
     except URLError as error:
         raise RuntimeError(
             "URL error for {}: {}".format(
-                redact_sensitive(url), redact_sensitive(error.reason)
+                redact_sensitive(safe_url), redact_sensitive(error.reason)
             )
         ) from error
     except OSError as error:
         raise RuntimeError(
             "request failed for {}: {}".format(
-                redact_sensitive(url), redact_sensitive(error)
+                redact_sensitive(safe_url), redact_sensitive(error)
             )
         ) from error
 
@@ -153,7 +170,7 @@ def resolve_rm(candidates: Sequence[str], timeout: float) -> str:
             if isinstance(data, dict) and "clusterInfo" in data:
                 return candidate
             errors.append("{}: response lacks clusterInfo".format(candidate))
-        except RuntimeError as error:
+        except (RuntimeError, ValueError) as error:
             errors.append("{}: {}".format(candidate, error))
     raise RuntimeError(
         "no reachable YARN ResourceManager:\n{}".format(
@@ -178,8 +195,9 @@ def fetch_spark_jobs(
     tracking_url: str, app_id: str, timeout: float
 ) -> List[Dict[str, Any]]:
     """Fetch Spark jobs for a running application."""
+    base = require_http_url(tracking_url, "trackingUrl")
     url = "{}/api/v1/applications/{}/jobs".format(
-        tracking_url.rstrip("/"), quote(normalize_app_id(app_id), safe="")
+        base, quote(normalize_app_id(app_id), safe="")
     )
     data = _get_json(url, timeout=timeout)
     if not isinstance(data, list):
@@ -191,8 +209,9 @@ def fetch_spark_stages(
     tracking_url: str, app_id: str, status: str, timeout: float
 ) -> List[Dict[str, Any]]:
     """Fetch Spark stages with a caller-selected status filter."""
+    base = require_http_url(tracking_url, "trackingUrl")
     url = "{}/api/v1/applications/{}/stages?status={}".format(
-        tracking_url.rstrip("/"),
+        base,
         quote(normalize_app_id(app_id), safe=""),
         quote(status, safe=""),
     )
@@ -217,9 +236,9 @@ def fetch_am_log(
     timeout: float,
 ) -> str:
     """Fetch a bounded-offset ApplicationMaster log."""
-    base = str(app.get("amContainerLogs") or "").rstrip("/")
-    if not base:
-        raise RuntimeError("amContainerLogs is missing from application response")
+    base = require_http_url(
+        str(app.get("amContainerLogs") or ""), "amContainerLogs"
+    )
     if not re.fullmatch(r"[A-Za-z0-9_.-]+", log_name):
         raise ValueError("invalid log name: {!r}".format(log_name))
     url = "{}/{}/?start={}".format(base, quote(log_name, safe=""), int(start))
@@ -251,6 +270,22 @@ def extract_error_context(text: str, max_lines: int = 200) -> str:
     return "\n".join(selected[-max_lines:])
 
 
+def _fetch_am_logs(
+    app: Mapping[str, Any],
+    log_names: Sequence[str],
+    log_start: int,
+    timeout: float,
+) -> Dict[str, str]:
+    logs = {}
+    for name in log_names:
+        try:
+            raw = fetch_am_log(app, name, log_start, timeout)
+            logs[name] = extract_error_context(raw)
+        except (RuntimeError, ValueError) as error:
+            logs[name] = "unavailable: {}".format(error)
+    return logs
+
+
 def investigate_application(
     rm: str,
     app_id: str,
@@ -263,23 +298,24 @@ def investigate_application(
     app = fetch_app(rm, app_id, timeout)
     result = {"app": app}
     state = str(app.get("state") or "").upper()
-    tracking_url = str(app.get("trackingUrl") or "")
+    tracking_url = str(app.get("trackingUrl") or "").strip()
+    spark_tracking = None
     if state == "RUNNING" and tracking_url:
+        try:
+            spark_tracking = require_http_url(tracking_url, "trackingUrl")
+        except ValueError as error:
+            result["spark_ui"] = "unavailable: {}".format(error)
+
+    if spark_tracking is not None:
         result["jobs"] = fetch_spark_jobs(
-            tracking_url, normalize_app_id(app_id), timeout
+            spark_tracking, normalize_app_id(app_id), timeout
         )
         result["stages"] = fetch_spark_stages(
-            tracking_url, normalize_app_id(app_id), stage_status, timeout
+            spark_tracking, normalize_app_id(app_id), stage_status, timeout
         )
-    elif state != "RUNNING":
-        logs = {}
-        for name in log_names:
-            try:
-                raw = fetch_am_log(app, name, log_start, timeout)
-                logs[name] = extract_error_context(raw)
-            except (RuntimeError, ValueError) as error:
-                logs[name] = "unavailable: {}".format(error)
-        result["logs"] = logs
+    else:
+        # Finished apps, or RUNNING without a usable http(s) Spark tracking URL.
+        result["logs"] = _fetch_am_logs(app, log_names, log_start, timeout)
     return result
 
 
@@ -313,6 +349,11 @@ def render_investigation(
     """Render a bounded, redacted human-readable diagnostic report."""
     lines = ["===== APP SUMMARY ====="]
     lines.extend(_summary_lines(result.get("app", {}), max_log_chars))
+
+    spark_ui = result.get("spark_ui")
+    if spark_ui:
+        lines.append("\n===== SPARK UI =====")
+        lines.append(bounded_output(spark_ui, 500))
 
     jobs = result.get("jobs")
     if isinstance(jobs, list):

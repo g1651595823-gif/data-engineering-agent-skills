@@ -82,6 +82,13 @@ After findings, always include:
 
 See [references/examples.md](references/examples.md) for complete examples.
 
+## Related Skills
+
+- Live row-count, duplicate, null-key, or join-amplification incidents: `investigate-data-quality`.
+- YARN application failed, killed, or stalled at runtime: `debug-spark-yarn`.
+- Historical partition repair or recomputation planning: `plan-safe-backfill`.
+- Production change request covering schema, rollout, and rollback: `prepare-production-data-change`.
+
 ## Safety
 
 Treat review as read-only unless the user separately asks for changes. Never run a data write, deployment, backfill, destructive command, or expensive unbounded query as part of review. Prefer static inspection and existing test results. Before proposing a validation query, bound it by partition or a small fixture and identify any possible cost or data exposure. Redact credentials, connection strings, personal data, and proprietary values from quoted evidence.

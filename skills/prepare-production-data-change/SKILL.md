@@ -51,6 +51,13 @@ Use [references/change-template.md](references/change-template.md) as the defaul
 - For conserved measures, compare old and new outputs at the original grain and state the accepted tolerance.
 - Keep platform links and execution commands out unless the user provides them and asks to include them.
 
+## Related Skills
+
+- Detailed bounded historical rerun plan: `plan-safe-backfill`.
+- Implementation or pipeline diff review: `review-data-pipeline`.
+- Data-quality root-cause investigation: `investigate-data-quality`.
+- YARN runtime failure evidence: `debug-spark-yarn`.
+
 ## Safety
 
 This Skill writes documentation only. It does not approve, merge, deploy, alter schemas, publish data, run jobs, or start backfills. Never present planned validation as completed evidence. Do not expose credentials, private infrastructure, sensitive records, or proprietary identifiers. Mark irreversible schema or data operations, missing rollback capability, unresolved downstream compatibility, and unbounded backfills as blocking risks requiring explicit owner approval before execution.

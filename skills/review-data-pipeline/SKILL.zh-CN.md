@@ -82,6 +82,13 @@ Findings 之后必须包含：
 
 完整示例见 [references/examples.md](references/examples.md)。
 
+## Related Skills
+
+- 线上行数、重复、空键或 Join 放大类事故：`investigate-data-quality`。
+- YARN 上应用失败、被杀或卡住：`debug-spark-yarn`。
+- 历史分区修复或重算规划：`plan-safe-backfill`。
+- 覆盖 schema、发布与回滚的生产变更说明：`prepare-production-data-change`。
+
 ## Safety
 
 审查默认只读，除非用户另行要求修改。审查过程中不得执行数据写入、部署、回刷、破坏性命令或昂贵的无界查询。优先静态检查与既有测试结果。提出验证查询前，必须按分区或小样本限定范围，并说明可能成本与数据暴露。引用证据时脱敏凭证、连接串、个人数据与专有信息。

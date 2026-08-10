@@ -115,6 +115,13 @@ description: 排查 SQL 与数据流水线中的重复键、空键、Join 放大
 
 虚构排查案例见 [references/examples.md](references/examples.md)。
 
+## Related Skills
+
+- 静态 Spark/SQL/流水线 diff 审查：`review-data-pipeline`。
+- YARN 运行时失败、被杀或卡住（非数据语义问题）：`debug-spark-yarn`。
+- 根因明确后，规划有界历史重跑：`plan-safe-backfill`。
+- 撰写供评审或发布的生产修复说明：`prepare-production-data-change`。
+
 ## Safety
 
 排查默认只读，除非用户另行授权变更。大表查询必须带显式分区或同等可裁剪边界，禁止默认全表扫描。先做汇总计数，限制样例，并说明预期查询成本。不要执行修复、删除、覆盖、回刷或下游重算。证据中脱敏凭证、连接串、个人数据与专有信息。本版本仅提供可移植方法与 SQL 模板，不依赖也不实现任何平台专用客户端。

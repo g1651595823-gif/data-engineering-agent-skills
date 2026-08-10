@@ -197,6 +197,30 @@ class QueryYarnAppTest(unittest.TestCase):
         self.assertEqual(http_get.call_args.kwargs["timeout"], 6.0)
         self.assertTrue(http_get.call_args.args[0].endswith("/stdout/?start=-40000"))
 
+    def test_require_http_url_rejects_non_http_schemes(self):
+        with self.assertRaisesRegex(ValueError, "http or https"):
+            query_yarn_app.require_http_url("file:///tmp/yarn", "trackingUrl")
+        with self.assertRaisesRegex(ValueError, "http or https"):
+            query_yarn_app.require_http_url("ftp://rm.example.test/logs", "amContainerLogs")
+
+    def test_base_url_rejects_explicit_non_http_schemes(self):
+        with self.assertRaisesRegex(ValueError, "ResourceManager"):
+            query_yarn_app._base_url("file:///etc/passwd")
+
+    def test_fetch_spark_jobs_rejects_non_http_tracking_url(self):
+        with self.assertRaisesRegex(ValueError, "trackingUrl"):
+            query_yarn_app.fetch_spark_jobs(
+                "file:///tmp/proxy/application_1700000000000_0042",
+                "application_1700000000000_0042",
+                timeout=4.0,
+            )
+
+    def test_fetch_am_log_rejects_non_http_am_container_logs(self):
+        app = json_fixture("app_running.json")["app"].copy()
+        app["amContainerLogs"] = "file:///tmp/logs/container"
+        with self.assertRaisesRegex(ValueError, "amContainerLogs"):
+            query_yarn_app.fetch_am_log(app, "stdout", start=-40000, timeout=6.0)
+
     def test_running_application_investigation_fetches_jobs_and_stages(self):
         app = json_fixture("app_running.json")["app"]
         with patch.object(query_yarn_app, "fetch_app", return_value=app), patch.object(
@@ -215,6 +239,40 @@ class QueryYarnAppTest(unittest.TestCase):
         logs.assert_not_called()
         self.assertEqual(result["jobs"], [])
         self.assertEqual(result["stages"], [])
+
+    def test_running_without_tracking_url_fetches_am_logs(self):
+        app = json_fixture("app_running.json")["app"].copy()
+        app["trackingUrl"] = ""
+        with patch.object(query_yarn_app, "fetch_app", return_value=app), patch.object(
+            query_yarn_app,
+            "fetch_am_log",
+            side_effect=["stdout excerpt", "stderr excerpt"],
+        ) as logs, patch.object(query_yarn_app, "fetch_spark_jobs") as jobs:
+            result = query_yarn_app.investigate_application(
+                "rm.example.test:8088", app["id"], timeout=5.0
+            )
+
+        self.assertEqual(logs.call_count, 2)
+        jobs.assert_not_called()
+        self.assertEqual(result["logs"]["stdout"], "stdout excerpt")
+
+    def test_running_with_non_http_tracking_url_falls_back_to_am_logs(self):
+        app = json_fixture("app_running.json")["app"].copy()
+        app["trackingUrl"] = "file:///tmp/proxy/application_1700000000000_0042"
+        with patch.object(query_yarn_app, "fetch_app", return_value=app), patch.object(
+            query_yarn_app,
+            "fetch_am_log",
+            side_effect=["stdout excerpt", "stderr excerpt"],
+        ) as logs, patch.object(query_yarn_app, "fetch_spark_jobs") as jobs:
+            result = query_yarn_app.investigate_application(
+                "rm.example.test:8088", app["id"], timeout=5.0
+            )
+
+        self.assertEqual(logs.call_count, 2)
+        jobs.assert_not_called()
+        self.assertIn("spark_ui", result)
+        self.assertIn("http or https", result["spark_ui"])
+        self.assertEqual(result["logs"]["stdout"], "stdout excerpt")
 
     def test_finished_application_investigation_fetches_am_logs(self):
         app = json_fixture("app_running.json")["app"].copy()

@@ -10,3 +10,8 @@ htmlcov/
 .pytest_cache/
 
 .DS_Store
+
+# Local agent installs of this repository's skills (canonical source is skills/).
+.cursor/skills/
+.claude/skills/
+.agents/skills/

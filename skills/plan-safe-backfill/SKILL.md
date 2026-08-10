@@ -86,6 +86,13 @@ Describe the rollback trigger, restorable artifact, reverse dependency order, pa
 
 See [references/example-plan.md](references/example-plan.md) for a fictional seven-day example.
 
+## Related Skills
+
+- Root cause still unknown: `investigate-data-quality`.
+- Broader production change request (schema, rollout, monitoring): `prepare-production-data-change`.
+- Implementation diff review before approval: `review-data-pipeline`.
+- Original job failed or stalled on YARN: `debug-spark-yarn`.
+
 ## Safety
 
 Default behavior is planning only: do not submit jobs, publish data, alter schedules, delete data, overwrite partitions, merge records, or trigger downstream recomputation. If execution is explicitly requested, first present the complete dry-run scope and wait for the user to review it. Never infer approval from the original request, silence, or approval of a different scope. Require fresh, explicit confirmation immediately before any irreversible write, naming the affected datasets, partitions, write semantics, and immutable code version. Prefer bounded canaries, reversible writes, snapshots, and staged publishing. Do not expose credentials, connection details, proprietary lineage, or sensitive data in plans or evidence.
